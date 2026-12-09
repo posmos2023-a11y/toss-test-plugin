@@ -1,18 +1,21 @@
-# 토스 POS 테스트 플러그인
+# 테스트플러그인 (토스프론트)
 
-Python 앱 버튼 → Render 중계 서버 → 토스 POS 플러그인 탭이 2초마다 가져가서 장바구니에 1000원 상품 담기.
+Python 앱 버튼 → Render 중계 서버 → 토스프론트 플러그인이 2초마다 가져가서
+주문 화면에 "상품명 1,000원"을 띄우고 [결제]를 누르면 단말기 결제로 넘어갑니다.
 
-| 폴더 | 내용 |
+| 경로 | 내용 |
 |------|------|
-| `server/` | 중계 서버 (Render: https://toss-test-relay.onrender.com, 토큰 `test1234`) |
-| `plugin/` | 토스 POS 탭 플러그인 소스. `npm run release` → `release/toss-test-plugin-1.0.0.zip` |
-| `python-app/app.py` | 버튼 앱. `python python-app/app.py` |
+| `python-app/토스테스트버튼.exe` | 버튼 앱(더블클릭 실행). 소스는 `python-app/app.py` |
+| `server/` | 중계 서버. Render: https://toss-test-relay.onrender.com (토큰 `test1234`) |
+| `front-plugin/` | 토스프론트 플러그인(index/settings/onboarding.html) |
+| `release/front-plugin.zip` | 개발자센터 업로드용 zip |
 
-## 토스 개발자센터에서 할 일
-1. `release/toss-test-plugin-1.0.0.zip` 업로드
-2. ACL 에 `https://toss-test-relay.onrender.com` 등록
-3. 매장에 설치 → POS 에서 "테스트 상품 담기" 탭을 열어 둔 상태로 Python 버튼 누르기
+## 개발자센터
+- 앱 종류: 프론트 플러그인, ACL: `https://toss-test-relay.onrender.com`
+- 개발 배포 → 개발용 파일 추가에 `release/front-plugin.zip` 업로드 → 테스트 단말기에 배포
+- 단말기에서 프론트 설정 `7055` → 플러그인 업데이트
 
-- POS 에 판매 중인 상품이 최소 1개 있어야 합니다(그 상품을 밑판으로 이름·금액만 바꿔 담음).
-- 탭의 "여기서 바로 1000원 담기" 버튼으로 서버 없이도 담기를 시험할 수 있습니다.
+## 참고
+- 대기 화면의 [1000원 바로 결제] 버튼으로 서버 없이도 결제 흐름을 시험할 수 있습니다.
 - Render 무료 서버는 잠들면 첫 요청이 느립니다.
+- exe 다시 만들기: `python -m PyInstaller --onefile --windowed --name 토스테스트버튼 python-app/app.py`

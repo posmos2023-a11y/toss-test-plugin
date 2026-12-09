@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="https://static.toss.im/tds/43.9.4/css/tds.min.css" />
+    <link rel="stylesheet" type="text/css" href="https://static.toss.im/tps/main.css" />
+    <link rel="stylesheet" type="text/css" href="https://static.toss.im/tps/others.css" />
+    <script src="https://cdn.tossplace.com/toss-front-sdk/v0/index.js"></script>
+    <title>1000원 상품 결제</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      // 대기 화면에서 2초마다 중계 서버(/poll)를 확인한다.
+      // Python 앱에서 버튼을 누르면 상품(이름, 1000원)이 들어오고 → 주문 화면 → [결제] → 단말기 결제.
+      var API_BASE = 'https://toss-test-relay.onrender.com'
+      var TOKEN = 'test1234'
+      var POLL_MS = 2000
+
+      var sdk = window.TossFrontSDK
+      var T = sdk.template
+      var queue = []      // 서버에서 받아 아직 결제 화면에 안 띄운 상품
+      var busy = false    // 주문/결제 화면을 보여 주는 중이면 true
+
+      function showIdle() {
+        busy = false
+        T.renderIdlePage({
+          type: 'twoButton',
+          title: { text1: '1000원 상품', text2: '결제 대기 중' },
+          description: { text: 'Python 앱에서 버튼을 누르면 상품이 들어와요' },
+          primaryButton: {
+            text: '1000원 바로 결제',
+            onClick: function () { showOrder({ title: '즉석상품', price: 1000 }) },
+          },
+          secondaryButton: {
+            text: '새로고침',
+            onClick: function () { poll() },
+          },
+        })
+        next()
+      }
+
+      function next() {
+        if (!busy && queue.length) showOrder(queue.shift())
+      }
+
+      function showOrder(item) {
+        busy = true
+        T.renderOrderPage({
+          localeCode: 'ko',
+          order: {
+            items: [{ label: item.title, value: item.price }],
+            discounts: [],
+            summary: { totalAmount: item.price },
+          },
+          onClick: function () { pay(item) },
+          onBack: function () { showIdle() },
+        })
+      }
+
+      function result(title, description, ok) {
+        T.renderResultPage(
+          ok
+            ? { type: 'text', text: '결제 완료', title: title, description: description || '', timerMs: 3000, onTimeout: showIdle, localeCode: 'ko' }
+            : { type: 'image', status: 'error', title: title, description: description || '', timerMs: 3000, onTimeout: showIdle, localeCode: 'ko' }
+        )
+      }
+
+      async function pay(item) {
+        var amount = item.price
+        var tax = Math.floor(amount / 11)
+        try {
+          var r = await sdk.payment.requestPayment({
+            paymentKey: crypto.randomUUID(),
+            tax: tax,
+            supplyValue: amount - tax,
+            tip: 0,
+            timeoutMs: 60000,
+            localeCode: 'ko',
+          })
+          if (r && r.type === 'SUCCESS') result(item.title + ' ' + amount.toLocaleString() + '원', '결제가 완료됐어요', true)
+          else if (r && (r.type === 'CANCELED' || r.type === 'TIMEOUT')) showIdle()
+          else result('결제에 실패했어요', (r && r.type) || '', false)
+        } catch (e) {
+          result('결제 중 오류가 났어요', String((e && e.message) || e), false)
+        }
+      }
+
+      var polling = false
+      async function poll() {
+        if (polling) return
+        polling = true
+        try {
+          var res = await fetch(API_BASE + '/poll?token=' + encodeURIComponent(TOKEN), { cache: 'no-store' })
+          if (res.ok) {
+            var data = await res.json()
+            ;(data.items || []).forEach(function (it) {
+              queue.push({ title: String(it.title || '상품'), price: Number(it.price) || 1000 })
+            })
+            next()
+          }
+        } catch (e) {
+          console.warn('poll 실패', e)
+        } finally {
+          polling = false
+        }
+      }
+
+      showIdle()
+      poll()
+      setInterval(poll, POLL_MS)
+    </script>
+  </body>
+</html>
