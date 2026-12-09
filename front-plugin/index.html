@@ -31,7 +31,7 @@
           description: { text: 'Python 앱에서 버튼을 누르면 상품이 들어와요' },
           primaryButton: {
             text: '1000원 바로 결제',
-            onClick: function () { showOrder({ title: '즉석상품', price: 1000 }) },
+            onClick: function () { pay({ title: '즉석상품', price: 1000 }) },
           },
           secondaryButton: {
             text: '새로고침',
@@ -41,22 +41,9 @@
         next()
       }
 
+      // 주문 확인 화면 없이 상품이 들어오면 곧바로 결제창을 연다.
       function next() {
-        if (!busy && queue.length) showOrder(queue.shift())
-      }
-
-      function showOrder(item) {
-        busy = true
-        T.renderOrderPage({
-          localeCode: 'ko',
-          order: {
-            items: [{ label: item.title, value: item.price }],
-            discounts: [],
-            summary: { totalAmount: item.price },
-          },
-          onClick: function () { pay(item) },
-          onBack: function () { showIdle() },
-        })
+        if (!busy && queue.length) pay(queue.shift())
       }
 
       function result(title, description, ok) {
@@ -68,6 +55,8 @@
       }
 
       async function pay(item) {
+        if (busy) return
+        busy = true
         var amount = item.price
         var tax = Math.floor(amount / 11)
         try {
