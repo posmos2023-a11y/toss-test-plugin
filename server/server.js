@@ -42,7 +42,8 @@ const server = http.createServer((req, res) => {
         const j = JSON.parse(body || '{}');
         const title = String(j.title || '테스트상품').slice(0, 40);
         const price = Math.max(0, Math.round(Number(j.price ?? 1000)));
-        const item = { id: ++seq, title, price, at: new Date().toISOString() };
+        const taxFree = j.taxFree === true;
+        const item = { id: ++seq, title, price, taxFree, at: new Date().toISOString() };
         queue.push(item);
         if (queue.length > 100) queue = queue.slice(-100);
         console.log('push', item);

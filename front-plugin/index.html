@@ -28,14 +28,14 @@
         T.renderIdlePage({
           type: 'twoButton',
           title: { text1: '1000원 상품', text2: '결제 대기 중' },
-          description: { text: 'Python 앱에서 버튼을 누르면 상품이 들어와요' },
+          description: { text: 'Python 앱에서 버튼을 누르면 바로 결제창이 열려요' },
           primaryButton: {
-            text: '1000원 바로 결제',
-            onClick: function () { pay({ title: '즉석상품', price: 1000 }) },
+            text: '과세 1000원 결제',
+            onClick: function () { pay({ title: '과세상품', price: 1000, taxFree: false }) },
           },
           secondaryButton: {
-            text: '새로고침',
-            onClick: function () { poll() },
+            text: '면세 1000원 결제',
+            onClick: function () { pay({ title: '면세상품', price: 1000, taxFree: true }) },
           },
         })
         next()
@@ -58,17 +58,23 @@
         if (busy) return
         busy = true
         var amount = item.price
-        var tax = Math.floor(amount / 11)
+        // 과세: 부가세 = 금액/11 (내림), 공급가액 = 나머지
+        // 면세: 부가세 0, 공급가액 = 금액, 면세금액 = 금액 (학원출결 서버와 같은 규칙)
+        var tax = item.taxFree ? 0 : Math.floor(amount / 11)
+        var params = {
+          paymentKey: crypto.randomUUID(),
+          tax: tax,
+          supplyValue: amount - tax,
+          taxExemptValue: item.taxFree ? amount : 0,
+          tip: 0,
+          timeoutMs: 60000,
+          localeCode: 'ko',
+        }
+        console.log('requestPayment', JSON.stringify(params))
+        var kind = item.taxFree ? '면세' : '과세'
         try {
-          var r = await sdk.payment.requestPayment({
-            paymentKey: crypto.randomUUID(),
-            tax: tax,
-            supplyValue: amount - tax,
-            tip: 0,
-            timeoutMs: 60000,
-            localeCode: 'ko',
-          })
-          if (r && r.type === 'SUCCESS') result(item.title + ' ' + amount.toLocaleString() + '원', '결제가 완료됐어요', true)
+          var r = await sdk.payment.requestPayment(params)
+          if (r && r.type === 'SUCCESS') result('[' + kind + '] ' + item.title + ' ' + amount.toLocaleString() + '원', '결제가 완료됐어요', true)
           else if (r && (r.type === 'CANCELED' || r.type === 'TIMEOUT')) showIdle()
           else result('결제에 실패했어요', (r && r.type) || '', false)
         } catch (e) {
@@ -85,7 +91,7 @@
           if (res.ok) {
             var data = await res.json()
             ;(data.items || []).forEach(function (it) {
-              queue.push({ title: String(it.title || '상품'), price: Number(it.price) || 1000 })
+              queue.push({ title: String(it.title || '상품'), price: Number(it.price) || 1000, taxFree: it.taxFree === true })
             })
             next()
           }
